@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan to Print by LogicFectum</title>
+<meta name="claude:search" content="A tool that turns faded phone scans and photos of paper documents into crisp, print-ready pages. Drop in images or a PDF, adjust background cleanup and text darkness, compare with the original, and download a clean PDF. Works like a document scanner app's black-and-white filter, done in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#e9e9e9,#262626);--mute:light-dark(#5c5c5c,#a3a3a3);--red:#e4002b;--paper:light-dark(#f4f4f4,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:8px solid var(--ink);max-width:1240px;margin:0 auto;padding:20px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,48px)}
+header h1 span{color:var(--red)}
+header p{margin:0;color:var(--mute);max-width:52ch}
+</style>
+<header>
+  <h1>Scan <span>→</span> print</h1>
+  <p>Turns grey, faded phone scans into white paper with solid black text, so they print clean. Everything runs on your device; nothing is uploaded.</p>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:8px 16px 48px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}}
+.stage{background:var(--paper);border:1px solid var(--grey);min-height:60vh;display:grid;place-items:center;position:relative;padding:16px}
+.stage canvas{max-width:100%;max-height:78vh;width:auto;height:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);display:block}
+.drop{width:100%;min-height:56vh;border:3px dashed var(--mute);display:grid;place-items:center;text-align:center;padding:24px;cursor:pointer}
+.drop.over{border-color:var(--red);background:color-mix(in srgb,var(--red) 7%,transparent)}
+.drop b{display:block;font-size:clamp(22px,3vw,30px);font-stretch:112%;font-weight:800;line-height:1.1;margin-bottom:8px}
+.drop span{color:var(--mute)}
+.badge{position:absolute;top:10px;left:10px;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 10px;font-weight:700}
+.busy{position:absolute;inset:auto 10px 10px auto;background:var(--red);color:#fff;font-size:13px;padding:4px 10px;font-weight:700;display:none}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px}
+.thumbs button{flex:none;width:64px;height:84px;border:2px solid var(--grey);background:#fff;padding:0;cursor:pointer;position:relative}
+.thumbs button[aria-current=true]{border-color:var(--red)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs i{position:absolute;bottom:0;right:0;background:var(--ink);color:var(--bg);font-style:normal;font-size:12px;padding:0 5px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-weight:700;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<main>
+<section aria-label="Preview">
+  <div class="stage" id="stage">
+    <label class="drop" id="drop" for="file">
+      <div><b>Drop a scan or photo here</b><span>or tap to choose. JPG, PNG or PDF, several pages at once is fine.</span></div>
+    </label>
+    <div class="badge" id="badge" hidden>Cleaned</div>
+    <div class="busy" id="busy">Working…</div>
+  </div>
+  <input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="row" id="pagebar" hidden>
+    <button class="btn" id="hold">Hold to see original</button>
+    <button class="btn" id="rot">Rotate page</button>
+    <button class="btn" id="del">Remove page</button>
+    <button class="btn" id="add">Add pages</button>
+  </div>
+</section>
+
+<style>
+aside{border-top:4px solid var(--ink);padding-top:14px;display:grid;gap:18px}
+aside h2{font-size:22px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
+legend{font-weight:700;margin-bottom:6px;padding:0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--ink)}
+.seg label{min-height:44px;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:700;cursor:pointer;padding:4px;line-height:1.15}
+.seg label+label{border-left:2px solid var(--ink)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{color:var(--red)}
+.seg label:has(input:checked){background:var(--ink)}
+.seg label:has(input:checked) span{color:var(--bg)}
+.seg label:has(input:focus-visible){outline:3px solid var(--red);outline-offset:-3px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.sl{display:grid;gap:2px}
+.sl div{display:flex;justify-content:space-between;font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--red)}
+input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+select{min-height:44px;font-size:16px;border:2px solid var(--ink);background:var(--bg);padding:6px 10px;width:100%}
+.dl{display:grid;gap:8px}
+.msg{font-size:14px;margin:0;min-height:1.4em}
+.msg.err{color:var(--red);font-weight:700}
+</style>
+<aside aria-label="Settings">
+  <h2>Settings</h2>
+  <fieldset>
+    <legend>What is it?</legend>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="mode" value="doc" checked><span>Text form</span></label>
+      <label><input type="radio" name="mode" value="gray"><span>Has photos</span></label>
+      <label><input type="radio" name="mode" value="color"><span>Keep colour</span></label>
+    </div>
+    <p class="hint" id="modehint"></p>
+  </fieldset>
+  <div class="sl">
+    <div><label for="wp">Background cleanup</label><output id="wpo"></output></div>
+    <input type="range" id="wp" min="0" max="100" step="1">
+    <p class="hint">Raise it if grey patches or fold shadows still show.</p>
+  </div>
+  <div class="sl">
+    <div><label for="bp">Text darkness</label><output id="bpo"></output></div>
+    <input type="range" id="bp" min="0" max="100" step="1">
+    <p class="hint">Raise it for faint print. Lower it if letters look blotchy.</p>
+  </div>
+  <label class="chk"><input type="checkbox" id="specks" checked>Remove dust and specks</label>
+  <label class="chk"><input type="checkbox" id="edges" checked>Clean dark page edges</label>
+  <fieldset>
+    <legend><label for="size">Paper size</label></legend>
+    <select id="size">
+      <option value="a4">A4</option>
+      <option value="letter">Letter</option>
+      <option value="legal">Legal</option>
+      <option value="fit">Same as scan</option>
+    </select>
+  </fieldset>
+  <button class="btn" id="reset">Reset settings</button>
+  <div class="dl">
+    <button class="btn main" id="pdf" disabled>Download print-ready PDF</button>
+    <button class="btn" id="print" disabled>Print now</button>
+    <button class="btn" id="png" disabled>Save this page as image</button>
+    <p class="msg" id="msg"></p>
+  </div>
+  <p class="hint">Print tip: in the print dialog choose "Grayscale" or "Black ink only", and scale "Fit to page".</p>
+</aside>
+</main>
+
+<style>
+footer{max-width:1240px;margin:0 auto;padding:16px;border-top:1px solid var(--grey);font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+footer a{color:var(--ink);font-weight:700}
+#printarea{display:none}
+@media print{body>*:not(#printarea){display:none!important}#printarea{display:block}#printarea img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}@page{margin:0}}
+</style>
+<footer><span>Free and open source. Your files never leave your device.</span><span>Made by <a href="https://logicfectum.com">LogicFectum</a></span></footer>
+<div id="printarea"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const MODES={
+  doc:{gamma:2.0,hint:'Best for forms, letters and printed text. Paper goes pure white, text solid black.'},
+  gray:{gamma:1.15,hint:'Keeps shades so photos and ID card copies still look right.'},
+  color:{gamma:1.3,hint:'Keeps stamps, logos and coloured ink, with a clean white background.'}
+};
+const DEF={mode:'doc',wp:55,bp:55,specks:true,edges:true,size:'a4'};
+let S={...DEF};
+try{Object.assign(S,JSON.parse(localStorage.getItem('scanprint')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('scanprint',JSON.stringify(S))}catch(e){}};
+
+let pages=[],cur=0,timer=0,showOrig=false;
+
+// slider value -> levels
+const wpVal=v=>250-v*0.6;          // 250 (gentle) .. 190 (strong)
+const bpVal=v=>60+v*1.6;            // 60 (light) .. 220 (very dark)
+
+function syncUI(){
+  document.querySelector(`input[name=mode][value=${S.mode}]`).checked=true;
+  $('modehint').textContent=MODES[S.mode].hint;
+  $('wp').value=S.wp;$('bp').value=S.bp;$('wpo').textContent=S.wp;$('bpo').textContent=S.bp;
+  $('specks').checked=S.specks;$('edges').checked=S.edges;$('size').value=S.size;
+}
+
+// ---------- core cleanup ----------
+function clean(src){
+  const W=src.width,H=src.height;
+  const sctx=src.getContext('2d',{willReadFrequently:true});
+  const id=sctx.getImageData(0,0,W,H),d=id.data,N=W*H;
+  const g=new Uint8ClampedArray(N);
+  for(let i=0,j=0;i<N;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  // background estimate: block max -> dilate -> blur
+  const B=Math.max(4,Math.round(Math.max(W,H)/300));
+  const sw=Math.ceil(W/B),sh=Math.ceil(H/B);
+  let s=new Float32Array(sw*sh);
+  for(let y=0;y<H;y++){const by=(y/B|0)*sw,r=y*W;for(let x=0;x<W;x++){const k=by+(x/B|0),v=g[r+x];if(v>s[k])s[k]=v}}
+  const pass=(a,fn)=>{let t=new Float32Array(a.length);for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){t[y*sw+x]=fn(a,x,y,1,0)}let u=new Float32Array(a.length);for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){u[y*sw+x]=fn(t,x,y,0,1)}return u};
+  const R=2,mx=(a,x,y,dx,dy)=>{let m=0;for(let k=-R;k<=R;k++){const xx=Math.min(sw-1,Math.max(0,x+k*dx)),yy=Math.min(sh-1,Math.max(0,y+k*dy));const v=a[yy*sw+xx];if(v>m)m=v}return m};
+  const Q=3,bx=(a,x,y,dx,dy)=>{let m=0;for(let k=-Q;k<=Q;k++){const xx=Math.min(sw-1,Math.max(0,x+k*dx)),yy=Math.min(sh-1,Math.max(0,y+k*dy));m+=a[yy*sw+xx]}return m/(2*Q+1)};
+  s=pass(s,mx);s=pass(s,bx);s=pass(s,bx);
+  for(let i=0;i<s.length;i++)if(s[i]<40)s[i]=40;
+  // bilinear lookup tables
+  const x0=new Int32Array(W),xw=new Float32Array(W);
+  for(let x=0;x<W;x++){let f=(x+.5)/B-.5;f=Math.min(sw-1,Math.max(0,f));x0[x]=Math.min(sw-2,f|0);xw[x]=f-x0[x];if(sw<2){x0[x]=0;xw[x]=0}}
+  const wp=wpVal(S.wp),bp=Math.min(bpVal(S.bp),wp-15),gm=MODES[S.mode].gamma,span=wp-bp;
+  const lut=new Uint8ClampedArray(512);
+  for(let i=0;i<512;i++){const n=i/2;let t=(n-bp)/span;t=t<0?0:t>1?1:t;lut[i]=Math.round(255*Math.pow(t,gm))}
+  const color=S.mode==='color';
+  const out=new ImageData(W,H),o=out.data,ink=new Uint8Array(N);
+  for(let y=0;y<H;y++){
+    let f=(y+.5)/B-.5;f=Math.min(sh-1,Math.max(0,f));let y0=Math.min(sh-2,f|0);let yw=f-y0;if(sh<2){y0=0;yw=0}
+    const r0=y0*sw,r1=r0+(sh<2?0:sw),row=y*W;
+    for(let x=0;x<W;x++){
+      const a=x0[x],w=xw[x],a1=sw<2?a:a+1;
+      const bg=(s[r0+a]*(1-w)+s[r0+a1]*w)*(1-yw)+(s[r1+a]*(1-w)+s[r1+a1]*w)*yw;
+      const i=row+x,j=i*4,k=510/bg;
+      if(color){
+        o[j]=lut[Math.min(511,d[j]*k|0)];o[j+1]=lut[Math.min(511,d[j+1]*k|0)];o[j+2]=lut[Math.min(511,d[j+2]*k|0)];
+        if((o[j]+o[j+1]+o[j+2])<384)ink[i]=1;
+      }else{
+        const v=lut[Math.min(511,g[i]*k|0)];o[j]=o[j+1]=o[j+2]=v;if(v<128)ink[i]=1;
+      }
+      o[j+3]=255;
+    }
+  }
+  if(S.specks)despeck(o,ink,W,H);
+  if(S.edges){const m=Math.round(Math.min(W,H)*0.015);for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(x<m||y<m||x>=W-m||y>=H-m){const j=(y*W+x)*4;o[j]=o[j+1]=o[j+2]=255}}}
+  const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(out,0,0);return c;
+}
+
+// remove small isolated blobs; keeps dots that sit near other ink (e.g. letter dots)
+function despeck(o,ink,W,H){
+  const G=Math.max(16,Math.round(Math.max(W,H)/60)),gw=Math.ceil(W/G),gh=Math.ceil(H/G),cell=new Int32Array(gw*gh);
+  for(let y=0;y<H;y++){const r=(y/G|0)*gw;for(let x=0;x<W;x++)if(ink[y*W+x])cell[r+(x/G|0)]++}
+  const sc=(W*H)/(2000*2900),maxA=Math.max(8,Math.round(60*sc));
+  const seen=new Uint8Array(W*H),stack=new Int32Array(W*H),comp=new Int32Array(maxA+1);
+  for(let p=0;p<W*H;p++){
+    if(!ink[p]||seen[p])continue;
+    let sp=0,n=0,big=false,sx=0,sy=0;stack[sp++]=p;seen[p]=1;
+    while(sp){const q=stack[--sp];if(n<=maxA)comp[n]=q;n++;if(n>maxA)big=true;const qx=q%W,qy=(q/W)|0;sx+=qx;sy+=qy;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=qx+dx,ny=qy+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const nq=ny*W+nx;if(ink[nq]&&!seen[nq]){seen[nq]=1;stack[sp++]=nq}}}
+    if(big)continue;
+    const cx=(sx/n/G)|0,cy=(sy/n/G)|0;let near=0;
+    for(let yy=cy-1;yy<=cy+1;yy++)for(let xx=cx-1;xx<=cx+1;xx++)if(yy>=0&&xx>=0&&yy<gh&&xx<gw)near+=cell[yy*gw+xx];
+    if(near-n<=n*2||n<=Math.max(2,3*sc)){for(let t=0;t<n;t++){const j=comp[t]*4;o[j]=o[j+1]=o[j+2]=255}}
+  }
+}
+
+// ---------- loading ----------
+const MAXSIDE=3200;
+function toCanvas(img,w,h){const k=Math.min(1,MAXSIDE/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+async function loadImage(file){
+  try{const b=await createImageBitmap(file);return toCanvas(b,b.width,b.height)}catch(e){}
+  return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(toCanvas(im,im.naturalWidth,im.naturalHeight));URL.revokeObjectURL(u)};im.onerror=()=>rej(new Error('img'));im.src=u});
+}
+async function loadPdf(file){
+  if(!window.pdfjsLib)throw new Error('pdflib');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,out=[];
+  for(let i=1;i<=doc.numPages;i++){
+    busy(`Reading page ${i} of ${doc.numPages}…`);
+    const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),k=Math.min(4,2600/Math.max(v1.width,v1.height)),v=pg.getViewport({scale:k});
+    const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:x,viewport:v}).promise;out.push(c);
+  }
+  return out;
+}
+async function addFiles(list){
+  const files=[...list];if(!files.length)return;
+  msg('');const start=pages.length;let bad=0;
+  for(const f of files){
+    try{
+      busy('Opening '+f.name+'…');
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){for(const c of await loadPdf(f))pages.push({src:c,out:null})}
+      else pages.push({src:await loadImage(f),out:null});
+    }catch(e){bad++}
+  }
+  busy('');
+  if(bad)msg(bad===1?'One file could not be opened. If it is an iPhone HEIC photo, share it as JPG or PDF and try again.':bad+' files could not be opened. Try JPG, PNG or PDF.',true);
+  if(pages.length>start){cur=start;render()}
+}
+
+// ---------- view ----------
+function busy(t){$('busy').textContent=t;$('busy').style.display=t?'block':'none'}
+function msg(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
+const tick=()=>new Promise(r=>setTimeout(r,16));
+async function ensure(p){if(!p.out){p.out=clean(p.src);p.thumb=null}return p.out}
+function thumbOf(c){const t=document.createElement('canvas'),k=128/c.height;t.width=Math.max(1,Math.round(c.width*k));t.height=128;t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.7)}
+async function render(){
+  const has=pages.length>0;
+  $('drop').hidden=has;$('pagebar').hidden=!has;$('badge').hidden=!has;$('pdf').disabled=!has;$('png').disabled=!has;$('print').disabled=!has;
+  const st=$('stage');st.querySelectorAll('canvas').forEach(c=>c.remove());
+  if(!has){$('thumbs').innerHTML='';return}
+  cur=Math.min(cur,pages.length-1);
+  const p=pages[cur];
+  if(!p.out){busy('Cleaning…');await tick();await ensure(p);busy('')}
+  const show=showOrig?p.src:p.out;show.removeAttribute('style');st.prepend(show);
+  $('badge').textContent=showOrig?'Original':'Cleaned';
+  $('thumbs').innerHTML='';
+  pages.forEach((q,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Page '+(i+1));b.setAttribute('aria-current',i===cur);
+    const im=document.createElement('img');q.thumb=q.thumb||thumbOf(q.out||q.src);im.src=q.thumb;im.alt='';const n=document.createElement('i');n.textContent=i+1;b.append(im,n);
+    b.onclick=()=>{cur=i;render()};$('thumbs').append(b)});
+}
+function changed(){save();syncUI();pages.forEach(p=>{p.out=null});clearTimeout(timer);timer=setTimeout(render,250)}
+
+// ---------- events ----------
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{S.mode=r.value;changed()});
+$('wp').oninput=e=>{S.wp=+e.target.value;$('wpo').textContent=S.wp};$('wp').onchange=changed;
+$('bp').oninput=e=>{S.bp=+e.target.value;$('bpo').textContent=S.bp};$('bp').onchange=changed;
+$('specks').onchange=e=>{S.specks=e.target.checked;changed()};
+$('edges').onchange=e=>{S.edges=e.target.checked;changed()};
+$('size').onchange=e=>{S.size=e.target.value;save()};
+$('reset').onclick=()=>{S={...DEF};changed()};
+$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('add').onclick=()=>$('file').click();
+const drop=$('drop');
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+document.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length)addFiles(f)});
+const hold=$('hold'),on=()=>{if(!showOrig){showOrig=true;render()}},off=()=>{if(showOrig){showOrig=false;render()}};
+hold.addEventListener('pointerdown',e=>{e.preventDefault();on()});['pointerup','pointerleave','pointercancel'].forEach(t=>hold.addEventListener(t,off));
+hold.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();on()}});hold.addEventListener('keyup',off);
+hold.addEventListener('contextmenu',e=>e.preventDefault());
+$('rot').onclick=()=>{const p=pages[cur],s=p.src,c=document.createElement('canvas');c.width=s.height;c.height=s.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);p.src=c;p.out=null;p.thumb=null;render()};
+$('del').onclick=()=>{pages.splice(cur,1);if(cur>0&&cur>=pages.length)cur--;render()};
+document.addEventListener('keydown',e=>{if(!pages.length||e.target.closest('input,select'))return;if(e.key==='ArrowRight'&&cur<pages.length-1){cur++;render()}if(e.key==='ArrowLeft'&&cur>0){cur--;render()}});
+
+// ---------- export ----------
+const dl={save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}};
+const SIZES={a4:[595.28,841.89],letter:[612,792],legal:[612,1008]};
+function why(e){const c=e&&e.code;if(c==='declined')return 'Download cancelled.';if(c==='rate_limited')return 'A save is already waiting for your OK. Try again in a moment.';if(c==='host_unavailable')return 'This app cannot save files. Open the page in a browser or on a computer.';return 'Could not save the file. Please try again.'}
+$('pdf').onclick=async()=>{
+  if(!dl||!pages.length)return;
+  if(!window.jspdf){msg('The PDF maker did not load. Check your connection and reload.',true);return}
+  $('pdf').disabled=true;msg('');
+  try{
+    let doc=null;
+    for(let i=0;i<pages.length;i++){
+      busy(`Preparing page ${i+1} of ${pages.length}…`);await tick();
+      const c=await ensure(pages[i]),land=c.width>c.height;
+      let pw,ph;
+      if(S.size==='fit'){pw=c.width*72/200;ph=c.height*72/200}else{[pw,ph]=SIZES[S.size];if(land)[pw,ph]=[ph,pw]}
+      if(!doc)doc=new jspdf.jsPDF({unit:'pt',format:[pw,ph],orientation:pw>ph?'l':'p',compress:true});else doc.addPage([pw,ph],pw>ph?'l':'p');
+      const k=Math.min(pw/c.width,ph/c.height),w=c.width*k,h=c.height*k;
+      doc.addImage(c.toDataURL('image/jpeg',.93),'JPEG',(pw-w)/2,(ph-h)/2,w,h,undefined,'FAST');
+    }
+    busy('');
+    await dl.save({filename:'print-ready.pdf',data:doc.output('blob')});
+    msg('PDF saved. Print it with "Fit to page".');
+  }catch(e){busy('');msg(why(e),e&&e.code!=='declined')}
+  $('pdf').disabled=false;render();
+};
+$('png').onclick=async()=>{
+  if(!dl||!pages.length)return;
+  const c=await ensure(pages[cur]);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  try{await dl.save({filename:`print-ready-page-${cur+1}.png`,data:blob});msg('Image saved.')}catch(e){msg(why(e),e&&e.code!=='declined')}
+};
+
+$('print').onclick=async()=>{
+  if(!pages.length)return;const pa=$('printarea');pa.innerHTML='';
+  for(let i=0;i<pages.length;i++){busy(`Preparing page ${i+1} of ${pages.length}…`);await tick();const c=await ensure(pages[i]);const im=document.createElement('img');im.src=c.toDataURL('image/png');im.alt='';pa.append(im)}
+  busy('');await tick();window.print();
+};
+syncUI();render();
+}
+</script>
+</body>
+</html>
