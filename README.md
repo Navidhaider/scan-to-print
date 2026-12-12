@@ -4,6 +4,8 @@ Turn faded phone scans into crisp, print-ready PDFs.
 
 Phone cameras never capture paper as white or ink as black. Scans come out as grey text on grey paper, with shadows along the folds, and they print faded no matter how you set brightness or contrast. Scan to Print fixes this in your browser: the paper becomes pure white, the text becomes solid black, and you download a PDF that prints clean on any printer.
 
+**Try it live: [navidhaider.github.io/scan-to-print](https://navidhaider.github.io/scan-to-print/)**
+
 Made by [LogicFectum](https://logicfectum.com).
 
 ## Features
@@ -19,7 +21,7 @@ Made by [LogicFectum](https://logicfectum.com).
 
 ## How to use
 
-1. Open `index.html` in any modern browser, or use the hosted version on GitHub Pages.
+1. Open the [live tool](https://navidhaider.github.io/scan-to-print/), or download `index.html` and open it in any modern browser.
 2. Drop in a scan, photo or PDF.
 3. Pick a mode and adjust the sliders if needed.
 4. Click **Download print-ready PDF** or **Print now**.
@@ -33,11 +35,11 @@ When printing, choose *Grayscale* or *Black ink only* and *Fit to page*.
 3. **Cleans up.** Small isolated specks and dark page edges are removed, while dots that belong to letters are kept.
 4. **Exports.** Pages are placed on your chosen paper size and saved as a PDF.
 
-## Host it for free with GitHub Pages
+## Host your own copy with GitHub Pages
 
-1. Open the repository **Settings**, then **Pages**.
+1. Fork this repository, then open its **Settings**, then **Pages**.
 2. Under *Build and deployment*, choose **Deploy from a branch**, branch `main`, folder `/ (root)`.
-3. Save. After a minute your tool is live at `https://<your-username>.github.io/<repository-name>/`.
+3. Save. After a minute your copy is live at `https://YOUR-USERNAME.github.io/scan-to-print/`.
 
 ## Built with
 
